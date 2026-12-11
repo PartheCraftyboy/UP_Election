@@ -1,4 +1,5 @@
 import { UPRegion } from '../types';
+import { realAcForModelAc } from './upConstituencies';
 
 /**
  * Legislative tracker.
@@ -47,7 +48,8 @@ export interface LawTrackItem {
   isSample: boolean;
 }
 
-export const LAW_TRACK: LawTrackItem[] = [
+/** Sponsor seats were written against the model's numbering; remapped to the real roll on export. */
+const RAW_LAW_TRACK: LawTrackItem[] = [
   {
     id: 'up-exam-unfair-means',
     title: 'Public Examinations (Prevention of Unfair Means) Act',
@@ -169,6 +171,11 @@ export const LAW_TRACK: LawTrackItem[] = [
 ];
 
 export const STAGE_INDEX = (stage: LawStage): number => LAW_STAGES.indexOf(stage);
+
+export const LAW_TRACK: LawTrackItem[] = RAW_LAW_TRACK.map((l) => ({
+  ...l,
+  sponsorAc: l.sponsorAc != null ? realAcForModelAc(l.sponsorAc) : undefined
+}));
 
 export const lawsBySponsorAc = (acNumber: number): LawTrackItem[] =>
   LAW_TRACK.filter((l) => l.sponsorAc === acNumber);

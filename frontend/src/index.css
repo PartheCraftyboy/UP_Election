@@ -136,6 +136,151 @@
   }
 }
 
+/* ---------- 403 Seats map ----------
+   Strokes use non-scaling-stroke so a hairline stays a hairline at 14x. */
+.seat-map .seat {
+  stroke: var(--color-paper);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  cursor: pointer;
+  /* fill sweeps west to east on a mode change; opacity answers isolation at once */
+  transition:
+    fill 520ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--sweep, 0ms),
+    opacity 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: seat-rise 640ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--rise, 0ms);
+}
+@keyframes seat-rise {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* Once a seat is dimmed by isolation, opacity is owned by the attribute, so
+   the entrance animation must not pin it at 1. */
+.seat-map .seats.isolating .seat,
+.seat-map .seats.settled .seat {
+  animation: none;
+}
+.seat-map .district-ring {
+  fill: none;
+  stroke: var(--color-stone-700);
+  stroke-width: 0.9;
+  stroke-opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.seat-map .seat-hover {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.seat-map .seat-selected {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2.25;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  stroke-dasharray: 6 3;
+  animation: seat-march 1.2s linear infinite;
+}
+@keyframes seat-march {
+  to { stroke-dashoffset: -9; }
+}
+.seat-map .ac-label {
+  font-family: var(--font-mono);
+  font-size: calc(9px / var(--k, 1));
+  fill: var(--color-ink);
+  fill-opacity: 0.7;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.seat-map.show-ac .ac-label {
+  opacity: 1;
+}
+
+.zoom-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  color: var(--color-stone-600);
+  transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+@media (hover: hover) {
+  .zoom-btn:hover {
+    color: var(--color-ink);
+    background-color: var(--color-panel);
+  }
+}
+
+/* Rail: bars grow from their origin, cards settle in from below */
+.bar-in {
+  transform-origin: left center;
+  animation: bar-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes bar-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.rail-in {
+  animation: rail-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes rail-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Statewide pulse hemicycle ----------
+   Seats travel slot to slot on a transform, delayed by target angle, so
+   switching houses refills the chamber as a left-to-right sweep. */
+.hemi-seat {
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition:
+    transform 760ms cubic-bezier(0.65, 0, 0.35, 1) var(--d, 0ms),
+    fill 400ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms),
+    stroke 120ms ease-out;
+  animation: seat-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--rise, 0ms);
+}
+
+/* Table rows settle in on load */
+.row-in {
+  animation: rail-in 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Radar strip: dots travel out from the zero line to their sentiment. Uses
+   the individual `translate` property so it composes with the inline transform. */
+.strip-dot {
+  cursor: pointer;
+  animation: strip-in 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes strip-in {
+  from { translate: var(--from, 0) 0; opacity: 0; }
+  to { translate: 0 0; opacity: 1; }
+}
+
+/* Dossier drawer: transform slide with a small settle, scrim fades under it. */
+.dossier-panel {
+  animation: dossier-in 380ms cubic-bezier(0.22, 1.08, 0.36, 1) both;
+}
+@keyframes dossier-in {
+  from { transform: translateX(32px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.dossier-scrim {
+  animation: scrim-in 240ms ease-out both;
+}
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* The page's own scrollbar only. Scroll bars inside panels are left alone,
    since there they tell you there is more to read. */
 html {

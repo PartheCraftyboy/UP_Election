@@ -1,7 +1,8 @@
 import { NewsArticle, GraphNode, GraphLink } from '../types';
-import { ALL_CONSTITUENCIES } from './upConstituencies';
+import { ALL_CONSTITUENCIES, PROMINENT_CONSTITUENCIES, realAcForModelAc } from './upConstituencies';
 
-export const INITIAL_NEWS_ARTICLES: NewsArticle[] = [
+/** Written against the projection model's seat numbers; remapped to the real roll on export. */
+const RAW_NEWS_ARTICLES: NewsArticle[] = [
   {
     id: "news-01",
     title: "UP Cabinet Approves Stringent Anti-Paper Leak Law with Life Imprisonment & 1 Cr Fine",
@@ -130,6 +131,14 @@ export const INITIAL_NEWS_ARTICLES: NewsArticle[] = [
   }
 ];
 
+export const INITIAL_NEWS_ARTICLES: NewsArticle[] = RAW_NEWS_ARTICLES.map((n) => ({
+  ...n,
+  affectedConstituencies: n.affectedConstituencies.map(realAcForModelAc)
+}));
+
+/** Graph node id for a seat named by the model's old number. */
+const acNode = (oldAc: number) => `ac-${realAcForModelAc(oldAc)}`;
+
 // Generate Knowledge Graph Nodes and Links
 export function generateObsidianGraphData(): { nodes: GraphNode[]; links: GraphLink[] } {
   const nodes: GraphNode[] = [];
@@ -200,10 +209,11 @@ export function generateObsidianGraphData(): { nodes: GraphNode[]; links: GraphL
   });
 
   // 4. Prominent Constituencies as anchor nodes
-  ALL_CONSTITUENCIES.slice(0, 16).forEach(c => {
+  // The researched seats, located on the real roll.
+  PROMINENT_CONSTITUENCIES.map((p) => ALL_CONSTITUENCIES[realAcForModelAc(p.acNumber) - 1]).forEach(c => {
     nodes.push({
       id: `ac-${c.acNumber}`,
-      label: `${c.name} (#${c.acNumber})`,
+      label: c.name,
       labelHindi: c.nameHindi,
       category: "constituency",
       val: 18,
@@ -243,9 +253,9 @@ export function generateObsidianGraphData(): { nodes: GraphNode[]; links: GraphL
 
   // Link Constituencies to Incumbents & Leaders
   links.push(
-    { source: "ldr-yogi", target: "ac-343", weight: 4, impactType: "favorable", description: "Home Constituency" },
-    { source: "ldr-akhilesh", target: "ac-279", weight: 4, impactType: "favorable", description: "Home Constituency" },
-    { source: "ldr-brajesh", target: "ac-171", weight: 3, impactType: "favorable" }
+    { source: "ldr-yogi", target: acNode(343), weight: 4, impactType: "favorable", description: "Home Constituency" },
+    { source: "ldr-akhilesh", target: acNode(279), weight: 4, impactType: "favorable", description: "Home Constituency" },
+    { source: "ldr-brajesh", target: acNode(171), weight: 3, impactType: "favorable" }
   );
 
   // Link Issues to Parties

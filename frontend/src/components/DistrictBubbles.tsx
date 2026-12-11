@@ -55,7 +55,8 @@ interface BubbleNode extends SimulationNodeDatum {
   parentId?: string;
 }
 
-const CANVAS_H = 560;
+/** Share of the canvas the district bubbles cover. Circle packing tops out near 0.9; 0.46 leaves air between clusters. */
+const AREA_SHARE = 0.46;
 
 const majority = (values: PoliticalParty[]): PoliticalParty => {
   const tally = new Map<PoliticalParty, number>();
@@ -77,6 +78,7 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
   const simRef = useRef<Simulation<BubbleNode, undefined> | null>(null);
 
   const [width, setWidth] = useState(1000);
+  const [height, setHeight] = useState(560);
   const [frame, setFrame] = useState<BubbleNode[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [splitId, setSplitId] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
       setWidth(Math.max(560, entry.contentRect.width));
+      setHeight(Math.max(420, entry.contentRect.height));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -120,11 +123,16 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
     });
 
     const maxVoters = Math.max(...raw.map((d) => d.voters));
+    // Area, not radius, carries the elector count. Then one scale for every
+    // bubble so their total area is AREA_SHARE of the canvas, whatever the
+    // district count or window size: k = sqrt(budget / sum(pi r^2)).
+    const base = raw.map((d) => 13 + 44 * Math.sqrt(d.voters / maxVoters));
+    const area = base.reduce((sum, r) => sum + Math.PI * r * r, 0) || 1;
+    const k = Math.sqrt((AREA_SHARE * width * height) / area);
 
-    return raw.map((d) => {
+    return raw.map((d, i) => {
       const anchor = REGION_ANCHORS[d.region];
-      // Area, not radius, carries the elector count.
-      const r = 13 + 44 * Math.sqrt(d.voters / maxVoters);
+      const r = base[i] * k;
       return {
         id: `d:${d.district}`,
         kind: 'district' as const,
@@ -136,12 +144,12 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
         leader: d.leader,
         r,
         homeX: anchor[0] * width,
-        homeY: anchor[1] * CANVAS_H,
+        homeY: anchor[1] * height,
         x: anchor[0] * width + (Math.random() - 0.5) * 40,
-        y: anchor[1] * CANVAS_H + (Math.random() - 0.5) * 40
+        y: anchor[1] * height + (Math.random() - 0.5) * 40
       };
     });
-  }, [allConstituencies, width]);
+  }, [allConstituencies, width, height]);
 
   /** The live node set: districts, with one district optionally split open. */
   const nodes = useMemo<BubbleNode[]>(() => {
@@ -195,7 +203,14 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
       )
       .velocityDecay(0.34)
       .alphaDecay(0.028)
-      .on('tick', () => setFrame([...sim.nodes()]));
+      .on('tick', () => {
+        // Walls: no bubble leaves the frame, whatever the forces say.
+        sim.nodes().forEach((d) => {
+          d.x = Math.max(d.r + 2, Math.min(width - d.r - 2, d.x ?? 0));
+          d.y = Math.max(d.r + 2, Math.min(height - d.r - 2, d.y ?? 0));
+        });
+        setFrame([...sim.nodes()]);
+      });
 
     simRef.current = sim;
 
@@ -209,7 +224,7 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
       sim.stop();
       simRef.current = null;
     };
-  }, [nodes]);
+  }, [nodes, width, height]);
 
   /** Drag: pin while held, release to let the magnet pull it home. */
   useEffect(() => {
@@ -266,7 +281,7 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
   );
 
   return (
-    <div className="h-full flex flex-col lg:flex-row bg-paper">
+    <div className="absolute inset-0 flex flex-col lg:flex-row bg-paper">
       <div className="flex-1 min-w-0 flex flex-col">
         <div className="px-6 pt-6 pb-4 border-b border-rule">
           <p className="font-mono-term text-[11px] uppercase tracking-[0.14em] text-stone-500 mb-3">
@@ -304,8 +319,8 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
           <svg
             ref={svgRef}
             width={width}
-            height={CANVAS_H}
-            viewBox={`0 0 ${width} ${CANVAS_H}`}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
             role="img"
             aria-label="District bubble map. Bubble area is the elector count, colour is the projected winner."
             className="block touch-none select-none"
@@ -316,7 +331,7 @@ export const DistrictBubbles: React.FC<DistrictBubblesProps> = ({
                 <text
                   key={region}
                   x={fx * width}
-                  y={fy * CANVAS_H - 86}
+                  y={Math.max(14, fy * height - 86)}
                   textAnchor="middle"
                   className="font-mono-term"
                   style={{

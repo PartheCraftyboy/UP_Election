@@ -233,7 +233,7 @@ const DAMPING = 0.08;
  *
  * On scroll the painting fades out and the thread unwinds into the chamber.
  */
-const HAND_IMAGE = '/scene.png';
+const HAND_IMAGE = '/scene.webp';
 
 /**
  * The voter behind the scene: a woman at a polling station showing her inked
@@ -246,7 +246,7 @@ const HAND_IMAGE = '/scene.png';
  *   cy 0 is the top, 1 the bottom
  * so cx 0.46 / cy 0.54 puts her centre just left of middle and a little low.
  */
-const VOTER_IMAGE = '/voter.png';
+const VOTER_IMAGE = '/voter.webp';
 const VOTER_RATIO = 2752 / 1536;
 /** Her height, as a fraction of the canvas height. 1 touches top and bottom. */
 const VOTER_HEIGHT = 1;
@@ -265,7 +265,7 @@ const VOTER_FLIP = true;
  * The assembly building, behind the chamber. It fades in with the arc and out
  * again, so it only exists while the house is on screen.
  */
-const PARLIAMENT_IMAGE = '/parliament.png';
+const PARLIAMENT_IMAGE = '/parliament.webp';
 const PARLIAMENT_RATIO = 2912 / 1440;
 /** Width as a fraction of the canvas. */
 const PARLIAMENT_WIDTH = 0.82;
@@ -379,10 +379,10 @@ const PLACES: {
   tilt: number;
   drift: number;
 }[] = [
-  { src: '/places/taj.png', cx: 0.19, cy: 0.33, width: 0.48, tilt: -0.055, drift: 0.55 },
-  { src: '/places/ayodhya.png', cx: 0.77, cy: 0.2, width: 0.35, tilt: 0.07, drift: 1.05 },
-  { src: '/places/kumbh.png', cx: 0.85, cy: 0.69, width: 0.44, tilt: -0.04, drift: 0.8 },
-  { src: '/places/varanasi.png', cx: 0.33, cy: 0.83, width: 0.32, tilt: 0.06, drift: 1.25 }
+  { src: '/places/taj.webp', cx: 0.19, cy: 0.33, width: 0.48, tilt: -0.055, drift: 0.55 },
+  { src: '/places/ayodhya.webp', cx: 0.77, cy: 0.2, width: 0.35, tilt: 0.07, drift: 1.05 },
+  { src: '/places/kumbh.webp', cx: 0.85, cy: 0.69, width: 0.44, tilt: -0.04, drift: 0.8 },
+  { src: '/places/varanasi.webp', cx: 0.33, cy: 0.83, width: 0.32, tilt: 0.06, drift: 1.25 }
 ];
 
 /**
@@ -651,7 +651,7 @@ const HAND_SCENE = 0.738;
  * `/up-map-state.png` is the same artwork cropped to the state outline, with
  * the title block and scale bar removed.
  */
-const MAP_IMAGE = '/up-map.png';
+const MAP_IMAGE = '/up-map.webp';
 /** Wordmark size in px. The mark beside it scales with this. */
 const BRAND_SIZE = 72;
 /** Pulls the caption up under the wordmark. Negative tightens the gap. */

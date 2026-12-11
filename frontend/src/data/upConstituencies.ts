@@ -1,4 +1,5 @@
 import { Constituency, UPRegion, PoliticalParty } from '../types';
+import { MLAS_2026, MlaRow, isVacant } from './mlas2026';
 
 // Curated bellwether and prominent constituencies with historical accuracy from 2022 UP Vidhan Sabha
 export const PROMINENT_CONSTITUENCIES: Constituency[] = [
@@ -574,7 +575,110 @@ export function generateAll403Constituencies(): Constituency[] {
   return list.sort((a, b) => a.acNumber - b.acNumber);
 }
 
-export const ALL_CONSTITUENCIES: Constituency[] = generateAll403Constituencies();
+/**
+ * The projection model as first generated: a dozen researched seats plus
+ * formula filler, numbered its own way. Kept only as the source of the
+ * model-only fields below. Nothing in the UI should read it directly.
+ */
+export const MODEL_CONSTITUENCIES: Constituency[] = generateAll403Constituencies();
+
+/* ------------------------------------------------------------------ */
+/* The terminal's seat list: the real roll call, with model fields      */
+/* ------------------------------------------------------------------ */
+
+const normSeat = (s: string) =>
+  s.toLowerCase().replace(/\s+segment$/, '').replace(/\s*\((sc|st)\)$/, '').trim();
+
+/**
+ * District to region. The model's map plus the roll's spellings, and the six
+ * districts it never placed: the Etawah-Farrukhabad belt sits with Braj, the
+ * two Kanpurs with Awadh. A grouping choice, not an official division.
+ */
+const DISTRICT_REGION = new Map<string, UPRegion>(
+  (Object.entries(REGION_DISTRICT_MAP) as [UPRegion, string[]][]).flatMap(([r, ds]) => ds.map((d) => [d.toLowerCase(), r] as [string, UPRegion]))
+);
+(
+  [
+    ['gautam buddh nagar', 'Western UP'],
+    ['budaun', 'Rohilkhand'],
+    ['lakhimpur kheri', 'Awadh'],
+    ['raebareli', 'Awadh'],
+    ['farrukhabad', 'Braj'],
+    ['kannauj', 'Braj'],
+    ['etawah', 'Braj'],
+    ['auraiya', 'Braj'],
+    ['kanpur dehat', 'Awadh'],
+    ['kanpur nagar', 'Awadh']
+  ] as [string, UPRegion][]
+).forEach(([d, r]) => DISTRICT_REGION.set(d, r));
+
+const ROLL_PARTY: Record<string, PoliticalParty> = {
+  BJP: 'BJP', SP: 'SP', INC: 'INC', RLD: 'RLD', 'AD(S)': 'AD(S)', NISHAD: 'NISHAD', SBSP: 'SBSP', BSP: 'BSP',
+  'JD(L)': 'Jansatta Dal', IND: 'IND'
+};
+const partyOfRow = (row: MlaRow): PoliticalParty => (isVacant(row) ? 'OTH' : ROLL_PARTY[row.party] ?? 'OTH');
+
+const NDA: PoliticalParty[] = ['BJP', 'RLD', 'AD(S)', 'NISHAD', 'SBSP'];
+/** The likeliest challenger to a sitting party, for the model's flip calls. */
+const challengerOf = (p: PoliticalParty): PoliticalParty => (NDA.includes(p) ? 'SP' : 'BJP');
+
+const curatedByName = new Map(PROMINENT_CONSTITUENCIES.map((c) => [normSeat(c.name), c]));
+const curatedOldAcs = new Set(PROMINENT_CONSTITUENCIES.map((c) => c.acNumber));
+const fillerByAc = new Map(MODEL_CONSTITUENCIES.filter((c) => !curatedOldAcs.has(c.acNumber)).map((c) => [c.acNumber, c]));
+const fillerNear = (ac: number) => fillerByAc.get(ac) ?? fillerByAc.get(ac + 1) ?? fillerByAc.get(ac - 1)!;
+
+/**
+ * One row per real seat, AC 1 to 403, in the roll's order.
+ *
+ * From the roll (fact): AC number, seat, district, member, party, SC/ST.
+ * From the model (estimate): margins, demographics, mood indices, momentum.
+ * A researched seat keeps its researched model row, matched by name; every
+ * other seat borrows the formula row at its number. The 2027 call is then
+ * re-derived against the real incumbent with the generator's own rule, so a
+ * seat cannot be "Safe Incumbent" for a party that does not hold it.
+ */
+export const ALL_CONSTITUENCIES: Constituency[] = MLAS_2026.map((row) => {
+  const curated = curatedByName.get(normSeat(row.seat));
+  const model = curated ?? fillerNear(row.ac);
+  const party = partyOfRow(row);
+  const reserved: Constituency['isReserved'] = /\(SC\)$/i.test(row.seat) ? 'SC' : /\(ST\)$/i.test(row.seat) ? 'ST' : 'GEN';
+
+  let projected = model.projectedWinner2027;
+  let status = model.status2027;
+  let runnerUp = model.runnerUpParty === party ? challengerOf(party) : model.runnerUpParty;
+  if (!curated || model.mlaParty !== party) {
+    runnerUp = challengerOf(party);
+    const m = model.momentumScore;
+    const margin = model.margin2022;
+    if (Math.abs(margin) < 5000 && m < 0) [status, projected] = ['Probable Flip', runnerUp];
+    else if (Math.abs(m) < 1.5 || margin < 8000) [status, projected] = ['Toss-up / Battleground', m >= 0 ? party : runnerUp];
+    else if (m > 4) [status, projected] = ['Safe Incumbent', party];
+    else [status, projected] = ['Lean Incumbent', party];
+  }
+
+  return {
+    ...model,
+    acNumber: row.ac,
+    name: row.seat,
+    nameHindi: curated?.nameHindi ?? `विधान सभा क्षेत्र संख्या ${row.ac} (${row.district})`,
+    district: row.district,
+    region: DISTRICT_REGION.get(row.district.toLowerCase()) ?? model.region,
+    isReserved: reserved,
+    currentMla: isVacant(row) ? 'Vacant' : row.name,
+    mlaParty: party,
+    runnerUpParty: runnerUp,
+    runnerUpCandidate: curated && curated.mlaParty === party ? curated.runnerUpCandidate : `Runner-up (${runnerUp})`,
+    projectedWinner2027: projected,
+    status2027: status
+  };
+});
+
+/** Old model AC number -> real AC, for data files written against the model's numbering. */
+export const realAcForModelAc = (oldAc: number): number => {
+  const c = PROMINENT_CONSTITUENCIES.find((x) => x.acNumber === oldAc);
+  const hit = c && MLAS_2026.find((r) => normSeat(r.seat) === normSeat(c.name));
+  return hit?.ac ?? oldAc;
+};
 
 /**
  * Party colour, two tiers.
